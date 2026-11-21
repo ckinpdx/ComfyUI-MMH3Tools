@@ -13,6 +13,23 @@ the entry, and migrate any local workflow in the same commit.
 
 ### Added
 
+- **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
+  latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
+  cannot hold the video + audio pair; this reads files that store them as `video` and
+  `audio` (`.latent` or `.safetensors`) and returns the NestedTensor pair, plus pixel
+  width, height, frame count and a report. A core `latent_tensor` file holding an H3
+  video latent loads as a plain latent. Values are returned as stored, with no
+  rescale. The file list includes subfolders of `input/`. Tests in
+  `tests/test_load_av_latent.py`; loaded a real `h3_motion_context_av_v1` file, not
+  decoded through the VAE.
+
+- **MiniMax H3 Save AV Latent** (`MMH3SaveAVLatent`, MMH3Tools/latent). Writes an H3 AV
+  latent, with its noise mask, as a `.latent` file the loader above reads back
+  bit-exact. `destination` chooses `output` (as core) or `input`, which is where the
+  loader looks, so a saved latent can be reloaded without moving it. Embeds the
+  workflow like core's Save Latent. Tests in `tests/test_load_av_latent.py`; not run
+  inside a live ComfyUI graph.
+
 - **Looping Sampler: `guide_audio` and `audio_vae`.** An AUDIO input pinned as a guide
   under every chunk: encoded once with the H3 audio vae, then each chunk takes its own
   span, anchored at its frame 0. It is read, not generated, so the clip's audio is

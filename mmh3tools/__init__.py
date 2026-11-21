@@ -26,6 +26,7 @@ from .nodes_trim import (
     MMH3SplitAV,
     MMH3TrimAV,
 )
+from .nodes_latentio import MMH3LoadAVLatent, MMH3SaveAVLatent
 from .nodes_phrase_attention import MMH3PhraseAttention
 from .nodes_carry_attention import MMH3CarryAttention
 from .nodes_guide_mask import MMH3GuideMask
@@ -135,6 +136,8 @@ NODES = [
     MMH3ImageKeyframe,
     MMH3LatentKeyframe,
     # MMH3Tools/latent
+    MMH3LoadAVLatent,
+    MMH3SaveAVLatent,
     MMH3PackAV,
     MMH3SplitAV,
     MMH3JoinAV,

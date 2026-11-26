@@ -9,7 +9,7 @@ Never insert or reorder existing inputs, or saved workflows silently rebind to t
 wrong widgets. A node that has not shipped may still be reordered freely — say so in
 the entry, and migrate any local workflow in the same commit.
 
-## [Unreleased]
+## 0.110.0 — Spatial Tiles, Time Spacing, Guide Mask, AV latent files
 
 ### Added
 

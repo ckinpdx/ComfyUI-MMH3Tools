@@ -423,7 +423,9 @@ class MMH3LoopingSampler(io.ComfyNode):
                     tooltip="Frames each chunk carries from the previous one. Snapped so "
                             "the stride keeps every chunk on latent phase 0; an overlap "
                             "that is a multiple of 5 rather than 5m+2 walks the phase "
-                            "0,2,4,1,3, which is a five-chunk beat."),
+                            "0,2,4,1,3, which is a five-chunk beat. The minimum is 5 "
+                            "frames (2 latents); 0 is raised to it, because chunks with "
+                            "no overlap start off the grid and the output pulses."),
                 io.Combo.Input(
                     "carry", options=["mask", "keyframe"], default="mask",
                     tooltip="HOW the previous chunk reaches the next.\n\n"

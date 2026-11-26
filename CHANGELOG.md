@@ -44,6 +44,15 @@ the entry, and migrate any local workflow in the same commit.
   `tests/test_live_preview_timeline.py`, on CPU with a stand-in VAE; not watched in a
   running ComfyUI.
 
+- **`overlap_frames` 0 is raised to 5 frames (2 latents).** A 5j+2 window starts on
+  the 5-latent grid only when the overlap is 5m+2. With none, 22-latent chunks started
+  on latents 22, 44, 66, 88 and each was sampled with its 1-frame latents sitting in
+  4-frame slots of the clip, which pulsed in the decoded output (seen on a 2560x1920
+  Looping Sampler run). The floor is in the shared `_plan`, so the Looping Sampler,
+  Window Plan, Split Audio to Windows, the keyframe planner and the reference nodes
+  all move together. A saved workflow with `overlap_frames` 0 gets slightly more
+  chunks. Not rerun on real weights.
+
 - **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
   latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
   cannot hold the video + audio pair; this reads files that store them as `video` and

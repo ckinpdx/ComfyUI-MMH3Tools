@@ -242,12 +242,17 @@ check("overlap_frames is the frame form of context_overlap",
 check("...and is NOT the latent value", OVF == OV, False)
 check("window_frames likewise", WF, latents_to_frames(L))
 
-# an overlap of 0 is legal, and 0 is OFF the 5j+2 grid -- latents_to_frames floors it
-# to the group below and emits -12, which then re-snaps to something arbitrary if fed
-# back into MMH3SplitAudioToWindows
+# an overlap of 0 is raised to the smallest that keeps windows on the 5-latent grid:
+# without it they start mid-group and the decoded output pulses
 _z = PLAN.execute(362, 124, 0, "standard_static", 0).result
-check("overlap 0 -> context_overlap 0 latents", _z[1], 0)
-check("...and overlap_frames 0, not -12", _z[7], 0)
+check("overlap 0 -> context_overlap 2 latents", _z[1], 2)
+check("...and overlap_frames 5", _z[7], 5)
+check("...so every window starts on the grid",
+      all(w.index_list[0] % 5 == 0 for w in NW._plan(1688, 85, 0, "standard_static")[4]), True)
+# a window too short to keep any overlap still has 0, and 0 is OFF the 5j+2 grid --
+# latents_to_frames would emit -12 for it
+_s = PLAN.execute(362, 5, 0, "standard_static", 0).result
+check("2-latent window keeps overlap 0, and overlap_frames 0 not -12", (_s[1], _s[7]), (0, 0))
 check("context_length in latents", L, 37)
 check("context_overlap is 5m+2", OV % 5, 2)
 check("total snapped to 17j+5", TF, 362)

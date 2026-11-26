@@ -578,8 +578,10 @@ def _plan(total_frames, window_frames, overlap_frames, context_schedule):
 
     length = _snap_grid(frames_to_latents(int(window_frames)))
     length = min(length, total_t)
-    ov_req = frames_to_latents(int(overlap_frames)) if int(overlap_frames) > 0 else 0
-    overlap = _snap_grid(ov_req) if ov_req >= LATENT_BASE else 0
+    # Never 0: a 5j+2 window only starts on the 5-latent grid if the overlap is 5m+2,
+    # so the smallest is 2 latents. With none, each window starts mid-group and its
+    # 1-frame latents land in 4-frame slots of the clip, which pulses once decoded.
+    overlap = _snap_grid(frames_to_latents(int(overlap_frames)))
     overlap = min(overlap, max(0, length - LATENTS_PER_GROUP))
 
     handler = MMH3ContextHandler(
@@ -649,7 +651,8 @@ class MMH3WindowPlan(io.ComfyNode):
                     "overlap_frames", default=22, min=0, max=3600, step=17,
                     tooltip="Shared frames between neighbouring windows. Snapped so the "
                             "LATENT overlap is 5m+2, which keeps every window at the same "
-                            "grid phase -- any other value pulses.",
+                            "grid phase -- any other value pulses. The minimum is 5 "
+                            "frames (2 latents); 0 is raised to it.",
                 ),
                 io.Combo.Input(
                     "context_schedule", options=["standard_static", "standard_uniform"],
@@ -679,9 +682,9 @@ class MMH3WindowPlan(io.ComfyNode):
                 # patched per window, so passing the clip length puts a last-frame
                 # anchor at the end of every window instead of the end of the clip.
                 io.Int.Output(display_name="window_frames (frames)"),
-                # frame_at_latent, NOT latents_to_frames: an overlap of 0 is legal and
-                # 0 is off the 5j+2 grid, so the latter floors to the group below and
-                # emits -12 frames. frame_at_latent is the general form and gives 0.
+                # frame_at_latent, NOT latents_to_frames: a window too short to keep any
+                # overlap has 0, which is off the 5j+2 grid, so the latter floors to the
+                # group below and emits -12 frames. frame_at_latent gives 0.
                 # context_length / context_overlap are LATENTS, for MMH3ContextWindows.
                 # MMH3SplitAudioToWindows takes FRAMES. Wiring context_overlap into it
                 # silently re-snaps a latent count as a frame count and the splitter's

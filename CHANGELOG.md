@@ -13,6 +13,12 @@ the entry, and migrate any local workflow in the same commit.
 
 ### Added
 
+- **`mmh3tools.live`: a LoRA and an explicit sigma schedule.** `load_model(..., lora=, lora_strength=)`
+  applies a LoRA from `models/loras` after the sigma shift, and `LiveConfig(sigmas=(...))` replaces the
+  scheduler and step count with the given schedule. Together they run a few-step distillation LoRA on a
+  regular base: Ref2VA pruned NVFP4 with the pi-H3 2-step LoRA and sigmas `0.99377, 0.86534, 0` measured
+  0.89 s sampling per 56-frame 512 px window on an RTX 5090, against 1.03 s for FastH3 Omni NVFP4.
+
 - **MiniMax H3 Time Spacing** (`MMH3TimeSpacing`, MMH3Tools/model). Experimental. A
   model patch that scales the time positions handed to RoPE about the clip's first
   frame: `video_spacing` for the video latents and guide pictures, `audio_spacing` for

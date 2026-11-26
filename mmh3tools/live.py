@@ -50,6 +50,7 @@ class LiveConfig:
     steps: int = 2
     sampler: str = "euler"
     scheduler: str = "simple"
+    sigmas: tuple = ()                # an explicit schedule (ends in 0), e.g. a few-step LoRA's; replaces scheduler and steps
     seed: int = 0
     audio_rate: int = 48000           # input rate; core resamples to the audio VAE's 32 kHz
     audio_context_s: float = 1.0      # left context for the audio encoder
@@ -81,14 +82,19 @@ class LiveConfig:
         return self.new_frames / FPS
 
 
-def load_model(unet_name, shift_video=12.0, shift_audio=3.0, attention="comfy kitchen attention"):
-    """UNETLoader -> MiniMaxH3SigmaShift -> ModelAttentionBackend, as the tested graphs wire them."""
+def load_model(unet_name, shift_video=12.0, shift_audio=3.0, attention="comfy kitchen attention", lora="",
+               lora_strength=1.0):
+    """UNETLoader -> MiniMaxH3SigmaShift -> ModelAttentionBackend, as the tested graphs wire them, then `lora`
+    (a file in models/loras, e.g. a few-step distillation) when given."""
     import nodes
     from comfy_extras.nodes_minimax_h3 import MiniMaxH3SigmaShift
     from comfy_extras.nodes_model_advanced import ModelAttentionBackend
     model = nodes.UNETLoader().load_unet(unet_name, "default")[0]
     model = MiniMaxH3SigmaShift.execute(model, float(shift_video), float(shift_audio)).result[0]
-    return ModelAttentionBackend.execute(model, attention).result[0]
+    model = ModelAttentionBackend.execute(model, attention).result[0]
+    if lora:
+        model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, lora, float(lora_strength))[0]
+    return model
 
 
 def load_vae(name, dtype=torch.float16):
@@ -129,9 +135,13 @@ def build_conditionings(clip, vae, audio_vae, image, prompts, config):
 def _make_sampling(model, cond, config):
     """Guider, sampler, sigmas and noise for every window (cfg 1 through BasicGuider)."""
     from comfy_extras.nodes_custom_sampler import BasicGuider, BasicScheduler, KSamplerSelect, RandomNoise
+    if config.sigmas:
+        sigmas = torch.FloatTensor(config.sigmas)
+    else:
+        sigmas = BasicScheduler.execute(model, config.scheduler, int(config.steps), 1.0).result[0]
     return (BasicGuider.execute(model, cond).result[0],
             KSamplerSelect.execute(config.sampler).result[0],
-            BasicScheduler.execute(model, config.scheduler, int(config.steps), 1.0).result[0],
+            sigmas,
             RandomNoise.execute(int(config.seed)).result[0])
 
 

@@ -17,6 +17,10 @@ from mmh3tools.live import LiveConfig, LiveH3, build_conditioning, load_model, l
 
 cfg = LiveConfig(size=512, window_frames=56, steps=2, seed=1234)
 model = load_model("fasth3_omniref_qad_nvfp4_comfy.safetensors")      # + sigma shift 12/3, kitchen attention
+# or a regular base with a few-step LoRA and its own schedule:
+#   cfg = LiveConfig(size=512, window_frames=56, seed=1234, sigmas=(0.99377, 0.86534, 0.0))
+#   model = load_model("minimax_h3_ref2va_pruned_nvfp4.safetensors",
+#                      lora="minimax_pi_h3_2step_fl2va_pruned_rank_64_fp16.safetensors")
 vae = load_vae("minimax_h3_video_vae_int8_convrot.safetensors")
 audio_vae = load_vae("minimax_h3_audio_vae_fp32.safetensors")
 cond, template = build_conditioning(clip, vae, audio_vae, image, prompt, cfg)   # once; torch.save it

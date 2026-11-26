@@ -28,6 +28,7 @@ from .nodes_trim import (
 )
 from .nodes_latentio import MMH3LoadAVLatent, MMH3SaveAVLatent
 from .nodes_phrase_attention import MMH3PhraseAttention
+from .nodes_time_spacing import MMH3TimeSpacing
 from .nodes_carry_attention import MMH3CarryAttention
 from .nodes_guide_mask import MMH3GuideMask
 from .nodes_attention_share import MMH3AttentionShareProbe
@@ -102,6 +103,7 @@ NODES = [
     MMH3Regenerate2KDims,
     # MMH3Tools/model
     MMH3AdaLNRefPatch,
+    MMH3TimeSpacing,
     MMH3PhraseAttention,
     MMH3CarryAttention,
     MMH3GuideMask,

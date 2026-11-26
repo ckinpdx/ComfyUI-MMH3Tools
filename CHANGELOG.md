@@ -13,6 +13,13 @@ the entry, and migrate any local workflow in the same commit.
 
 ### Added
 
+- **MiniMax H3 Time Spacing** (`MMH3TimeSpacing`, MMH3Tools/model). Experimental. A
+  model patch that scales the time positions handed to RoPE about the clip's first
+  frame: `video_spacing` for the video latents and guide pictures, `audio_spacing` for
+  the audio latents and guide audio. The latents are untouched. The idea is from
+  Alex240z's H3 Re-Time, which fixes one frame a latent and trains a LoRA for it. Tests
+  in `tests/test_time_spacing.py`; not run on real weights.
+
 - **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
   latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
   cannot hold the video + audio pair; this reads files that store them as `video` and

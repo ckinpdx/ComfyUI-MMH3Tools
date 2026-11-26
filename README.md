@@ -129,6 +129,7 @@ node packs they need, are in [`docs/workflows.md`](docs/workflows.md).
 | `MMH3_Looping_Monologue` | One locked-off talking head. The strictest test of the joins. |
 | `MMH3_LoopingSampler_MusicVideo` | Windows locked to the song, lyrics mapped per window. |
 | `MMH3_Looping_CarryAttention` | Carry Attention on a long talking head: less attention on the carry, more on the reference image. |
+| `MMH3_Looping_TimeSpacing` | The same graph with Time Spacing in the model chain, to test scaled time positions. |
 | `MMH3_Looping_PhraseAttention` | The same graph with Phrase Attention biasing one phrase of the prompt. |
 | `MMH3_Looping_RefVideo_Chunked` | A reference video cut to each chunk's own span. |
 | `MMH3_Looping_I2V_ControlNet` | Fun ControlNet driving the generate pass. |
@@ -196,6 +197,7 @@ in [`docs/nodes.md`](docs/nodes.md).
 | MiniMax H3 Carry Attention | Bias attention on carried frames, references and the clip's audio. Experimental. |
 | MiniMax H3 Phrase Attention | Bias attention on one phrase of the prompt. Experimental. |
 | MiniMax H3 Guide Mask | Hide a keyframe from the frames around it, to hold a static scene on one still. Experimental. |
+| MiniMax H3 Time Spacing | Scale the time positions the model is given, so latents read as closer together or further apart. Experimental. |
 | MiniMax H3 Attention Share Probe | Report how much each chunk reads its carry, references, text and audio. Experimental. |
 | MMH3 AdaLN Reference Patch | Takes AdaLN modulation from another H3 checkpoint, per block. |
 

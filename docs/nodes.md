@@ -1127,6 +1127,13 @@ the result is usable.
 - **MiniMax H3 Guide Mask** — experimental. Hides a keyframe from the frames around it,
   so one still repeated mid-chunk holds a static scene without the picture snapping to
   it. See [`phrase-attention.md`](phrase-attention.md#guide-mask).
+- **MiniMax H3 Time Spacing** — experimental. Scales the time positions the model is
+  given about the clip's first frame; the latents and frame count do not change.
+  `video_spacing` moves the video latents and guide pictures, `audio_spacing` the audio
+  latents and guide audio; references stay. Below 1 says less time passes between
+  latents; 0.25 is H3 Re-Time's one frame a latent, which needs its LoRA. Set both equal
+  to keep sound and picture on one clock. 1.0 and 1.0 is off. With Spatial Tiles, wire
+  it after. Not run on real weights.
 - **MMH3 AdaLN Reference Patch** — take AdaLN modulation from another H3 checkpoint,
   per block. `fl2va` and `ref2va` are the same model *except* for AdaLN: attention,
   MLP, `condition_proj`, the patch projections and the output heads all measure at

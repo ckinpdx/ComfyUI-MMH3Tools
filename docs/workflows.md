@@ -219,7 +219,12 @@ It takes the CLIP for its tokenizer and the same `cond_set` the sampler runs; it
 `report` output says where the phrase was found. Fill `schedule` to change the bias per
 chunk. Built from the Carry Attention graph and not yet run as saved.
 
-Both graphs need only RES4LYF, KJNodes and VideoHelperSuite beyond this pack. Nodes are
+[`workflows/MMH3_Looping_TimeSpacing.json`](../workflows/) — the same graph with
+**MiniMax H3 Time Spacing** in place of Carry Attention, saved at 0.8 for both video
+and audio. Run it at 1.0 and 1.0 on the same seed for the comparison. Built from the
+Carry Attention graph and not yet run as saved.
+
+These graphs need only RES4LYF, KJNodes and VideoHelperSuite beyond this pack. Nodes are
 coloured by role: green inputs, red model loaders, yellow generation, purple outputs.
 
 [`workflows/MMH3_Outpaint.json`](../workflows/) — reframing, not generation: a landscape

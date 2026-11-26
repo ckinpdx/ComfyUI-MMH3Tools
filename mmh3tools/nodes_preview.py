@@ -428,6 +428,9 @@ class PreviewSession:
         self.max_decode_latents = max(2, int(config.get("max_decode_latents", 22)))
         # the playable timeline: one entry per KEPT frame, in clip order
         self.frames = []
+        # the clip frame the timeline has reached; a later chunk's frames before it
+        # are its carry, already shown, and are not appended again
+        self.shown_until = 0
         if self.node_id is not None:
             with _FRAMES_LOCK:
                 _FRAMES.pop(str(self.node_id), None)
@@ -454,58 +457,97 @@ class PreviewSession:
         self.live_label = "chunk %d  step %d/%d" % (i, int(step) + 1, int(total_steps))
         self._send()
 
-    def _chunk_frames(self, video_latent):
-        """Every `stride`-th frame of a finished chunk, scaled to the tile height.
+    def _chunk_frames(self, video_latent, first_frame=0):
+        """The frames of a finished chunk the timeline does not have yet.
 
-        ONE decode, not a series of slices. The temporal grid does not compose
-        additively -- 7 latents decode to 22 frames and 2 decode to 5, so tiling a
-        12-latent chunk out of them yields 12 frames where a single decode yields
-        39. Slicing was tried and made playback run at half speed, which is exactly
-        the thing this preview exists to show correctly.
+        Returns (frames, skip, end): the kept frames scaled to the tile height, the
+        chunk-local index of the first one, and the clip frame the chunk reaches.
+        `first_frame` is the clip frame the chunk starts on.
 
-        Chunks arrive grid-aligned from `_plan`, so a whole-chunk decode is valid by
-        construction. A very long chunk is decoded as a grid-valid PREFIX rather
-        than sliced: fewer frames, still correctly timed.
+        THE WHOLE CHUNK, in slices. A prefix was decoded once, capped at
+        `max_decode_latents`, and a chunk longer than the cap simply lost its tail:
+        the timeline cut from the cap to the next chunk's start, a jump forward at
+        every seam. A chunk no longer than the cap had the opposite fault -- its
+        opening latents are the carry from the previous chunk, so those frames were
+        appended a second time and the timeline jumped back. Both are placement
+        errors, so frames are now placed by clip position: a frame the timeline has
+        already reached (`self.shown_until`) is dropped, whichever chunk drew it.
+
+        Slicing composes exactly ON THE GRID and only there. A slice of 5j+2 latents
+        starting on a multiple of 5 is a valid clip -- that is what every window is
+        -- and covers 17j+5 frames, so consecutive slices that share 2 latents share
+        exactly 5 frames, which the later slice drops. Cutting anywhere else is what
+        once made playback run at half speed: 7 latents decode to 22 frames and 2 to
+        5, and the temporal grid does not add up off its own boundaries.
+
+        `stride` is counted on CLIP frames, not chunk frames, so the kept frames stay
+        evenly spaced across a seam.
         """
         import comfy.utils
         lat = video_latent if video_latent.ndim == 5 else video_latent.unsqueeze(0)
-        total_t = int(lat.shape[2])
-        take = min(total_t, self.max_decode_latents)
+        usable = int(lat.shape[2])
         # down to the nearest 5j+2, the only lengths the decoder reads whole
-        while take > 2 and take % 5 != 2:
-            take -= 1
-        if take < 2:
-            return []
-        piece = self._render(lat[:, :, :take])
-        if piece is None:
-            return []
-        out = []
-        for i in range(0, int(piece.shape[0]), self.stride):
-            f = piece[i].permute(2, 0, 1).unsqueeze(0)
+        while usable > 2 and usable % 5 != 2:
+            usable -= 1
+        if usable < 2:
+            return [], 0, first_frame
+        cap = max(7, self.max_decode_latents)       # 7 = the shortest slice that advances
+        while cap % 5 != 2:
+            cap -= 1
+
+        def scaled(frame):
+            f = frame.permute(2, 0, 1).unsqueeze(0)
             h, w = int(f.shape[2]), int(f.shape[3])
             tw = max(TILE_MIN, int(round(w * (self.height / float(h)))))
-            out.append(comfy.utils.common_upscale(
-                f, tw, self.height, "bilinear", "disabled").squeeze(0).permute(1, 2, 0))
-        del piece
-        return out
+            return comfy.utils.common_upscale(
+                f, tw, self.height, "bilinear", "disabled").squeeze(0).permute(1, 2, 0)
+
+        out, skip, start = [], None, 0
+        while True:
+            n = min(cap, usable - start)
+            piece = self._render(lat[:, :, start:start + n])
+            if piece is None:
+                break
+            if int(piece.shape[0]) != span_frames(0, n):
+                # not a VAE decode (latent_rgb_factors gives one image per LATENT), so
+                # there is no frame grid to place on: keep the old strided prefix
+                if start == 0:
+                    out = [scaled(piece[i]) for i in range(0, int(piece.shape[0]), self.stride)]
+                    skip = 0
+                del piece
+                break
+            base = span_frames(0, start)             # chunk-local frame of piece[0]
+            for j in range(0 if start == 0 else 5, int(piece.shape[0])):
+                clip_frame = first_frame + base + j
+                if clip_frame < self.shown_until or clip_frame % self.stride:
+                    continue
+                if skip is None:
+                    skip = base + j
+                out.append(scaled(piece[j]))
+            del piece
+            if start + n >= usable:
+                break
+            start += n - 2
+        return out, skip or 0, first_frame + span_frames(0, usable)
 
     def _audio_samples(self, frame_count):
         """The waveform length that `frame_count` KEPT frames stand for."""
         return int(round(frame_count * self.stride * float(self.sr) / float(self.fps)))
 
-    def _chunk_audio(self, audio_latent, kept_frames):
+    def _chunk_audio(self, audio_latent, kept_frames, skip_frames=0):
         """The sound under `kept_frames` kept frames of a finished chunk, mono.
 
-        Cut to the frames, not to the latent: the video path decodes a grid-valid
-        PREFIX of the chunk and keeps every stride-th frame, and the last kept
-        frame is held a whole stride. The audio covers exactly that span, so the
-        two stay in step at every chunk boundary and under the max_frames cap.
-        The decode is core's own `vae_decode_audio`, loudness normalisation
-        included, so the preview sounds the way the render will.
+        Cut to the frames, not to the latent: the video path keeps every stride-th
+        frame from `skip_frames` into the chunk -- the frames before that are
+        already on the timeline -- and the last kept frame is held a whole stride.
+        The audio covers exactly that span, so the two stay in step at every chunk
+        boundary and under the max_frames cap. The decode is core's own
+        `vae_decode_audio`, loudness normalisation included, so the preview sounds
+        the way the render will.
         """
         import comfy_extras.nodes_audio as nodes_audio
         lat = audio_latent if audio_latent.ndim == 4 else audio_latent.unsqueeze(0)
-        seconds = kept_frames * self.stride / float(self.fps)
+        seconds = (skip_frames + kept_frames * self.stride) / float(self.fps)
         lps = getattr(self.audio_vae.first_stage_model, "latents_per_second", 40)
         n = min(int(lat.shape[-1]), int(math.ceil(seconds * lps)) + 1)
         if n < 1:
@@ -513,6 +555,7 @@ class PreviewSession:
         out = nodes_audio.vae_decode_audio(self.audio_vae, {"samples": lat[..., :n]})
         self.sr = int(out["sample_rate"])
         mono = out["waveform"][0].detach().to(dtype=torch.float32, device="cpu").mean(dim=0)
+        mono = mono[int(round(skip_frames * float(self.sr) / float(self.fps))):]
         want = self._audio_samples(kept_frames)
         if mono.shape[0] < want:
             mono = torch.cat([mono, torch.zeros(want - mono.shape[0])])
@@ -547,11 +590,22 @@ class PreviewSession:
         if not self.enabled:
             return
         try:
-            frames = self._chunk_frames(video_latent)
+            was_vae = self.vae is not None
+            # A chunk that starts off the 5-latent grid (overlap 0 puts every chunk
+            # after the first there) has no exact clip position: decoded alone, its
+            # first latent reads as a 1-frame token whatever it is in the clip. Such
+            # chunks carry nothing either, so they are simply appended end to end.
+            on_grid_start = int(v0) % 5 == 0
+            frames, skip, end = self._chunk_frames(
+                video_latent, span_frames(0, v0) if on_grid_start else self.shown_until)
+            if was_vae and self.vae is not None:
+                self.shown_until = max(self.shown_until, end)
+                if not frames and self.frames:
+                    return          # every frame of this chunk is already on the timeline
             if frames:
                 if self.audio_vae is not None and audio_latent is not None:
                     try:
-                        piece = self._chunk_audio(audio_latent, len(frames))
+                        piece = self._chunk_audio(audio_latent, len(frames), skip)
                         if piece is not None:
                             self.audio = piece if self.audio is None \
                                 else torch.cat([self.audio, piece])

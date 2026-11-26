@@ -32,6 +32,18 @@ the entry, and migrate any local workflow in the same commit.
   `tests/test_spatial_tiles.py` run on CPU, including the real `MiniMaxH3Model` class
   at toy size. **Not run on real weights.** Untested with the comfy compiler enabled.
 
+- **Live Preview: the timeline no longer jumps at chunk seams.** A finished chunk was
+  decoded as a prefix capped at 22 latents and appended whole. A chunk longer than the
+  cap lost its tail, so playback cut forward at every seam (32-latent chunks carrying
+  7 skipped 12 frames each time); a chunk within the cap had its carried frames
+  appended a second time, so playback cut back. Frames are now placed by clip
+  position: the whole chunk is decoded in grid-valid slices (5j+2 latents from a
+  multiple of 5, sharing 2 latents = 5 frames), and a frame the timeline already
+  reached is dropped. `frame_stride` now counts clip frames, so spacing stays even
+  across seams, and the audio is cut to the same span. Tests in
+  `tests/test_live_preview_timeline.py`, on CPU with a stand-in VAE; not watched in a
+  running ComfyUI.
+
 - **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
   latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
   cannot hold the video + audio pair; this reads files that store them as `video` and

@@ -20,6 +20,18 @@ the entry, and migrate any local workflow in the same commit.
   Alex240z's H3 Re-Time, which fixes one frame a latent and trains a LoRA for it. Tests
   in `tests/test_time_spacing.py`; not run on real weights.
 
+- **MiniMax H3 Spatial Tiles** (`MMH3SpatialTiles`, MMH3Tools/model). Experimental. A
+  model patch that evaluates every model call on overlapping spatial tiles of each
+  frame and cross-fades the predictions, so the cost of one pass follows the tile and
+  not the frame. Blending per call, not after sampling, keeps the tiles on one
+  trajectory. `horizontal_tiles` and `vertical_tiles` are counts, so the tile size
+  follows the frame and needs no retuning per resolution; `overlap` is in pixels;
+  `positions` chooses whether a tile is given its true coordinates in the full frame (`frame`) or
+  read as a whole picture (`tile`). Keyframe latents and the video mask are cut with
+  the tile; references are not; audio is averaged across tiles. Tests in
+  `tests/test_spatial_tiles.py` run on CPU, including the real `MiniMaxH3Model` class
+  at toy size. **Not run on real weights.** Untested with the comfy compiler enabled.
+
 - **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
   latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
   cannot hold the video + audio pair; this reads files that store them as `video` and

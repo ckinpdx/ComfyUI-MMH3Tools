@@ -1134,6 +1134,18 @@ the result is usable.
   latents; 0.25 is H3 Re-Time's one frame a latent, which needs its LoRA. Set both equal
   to keep sound and picture on one clock. 1.0 and 1.0 is off. With Spatial Tiles, wire
   it after. Not run on real weights.
+- **MiniMax H3 Spatial Tiles** — experimental. Evaluates every model call on overlapping
+  spatial tiles of each frame and cross-fades the predictions, so a frame too large for
+  VRAM is never run whole. The Looping Sampler and context windows split time; this
+  splits space, and combines with either. Wire it between the model loader and the
+  guider. Set `horizontal_tiles` and `vertical_tiles`; the tile size is worked out from
+  the frame, so 2 x 2 at 2560x1920 is four 1408x1088 tiles with the default 256 px
+  overlap, about 31% of the frame's tokens per pass. Cost is one model pass per tile,
+  per call. `positions="frame"` tells the model where each tile sits in the full frame,
+  `"tile"` lets it read each tile as a whole smaller picture. Audio is predicted by
+  every tile and averaged. 1 x 1 leaves the model untiled. Tested on CPU
+  against the real model class at toy size; **not yet run on real weights**, so tile
+  size, overlap and which `positions` mode holds up at a given denoise are open.
 - **MMH3 AdaLN Reference Patch** — take AdaLN modulation from another H3 checkpoint,
   per block. `fl2va` and `ref2va` are the same model *except* for AdaLN: attention,
   MLP, `condition_proj`, the patch projections and the output heads all measure at

@@ -235,6 +235,14 @@ def evict_text_encoder(clip, tag):
 
     `unload_model_and_clones`, NOT `unload_all_models`: this evicts the text encoder
     alone and leaves the VAEs where they are.
+
+    FULL unload, RAM included. On a dynamic-VRAM core the unload above already ends in
+    `unpatch_model`, which frees the VRAM pages AND the host-RAM copies of the weights
+    (`partially_unload_ram`). That is checked here rather than assumed: whatever RAM
+    copy is still held afterwards is released explicitly, and the log line reports what
+    was freed and what is left. What cannot be dropped from inside a node is the CLIP
+    object itself -- the loader's cached output owns it -- but on such a core its
+    weights are a read-only mmap of the file, which costs page cache, not private RAM.
     """
     import logging
 
@@ -245,9 +253,30 @@ def evict_text_encoder(clip, tag):
         logging.warning("[%s] unload_text_encoder is on but this CLIP exposes no "
                         ".patcher; nothing evicted", tag)
         return False
+
+    def ram_held():
+        # dynamic-VRAM patchers only; None where the core does not track it
+        try:
+            return int(patcher.loaded_ram_size())
+        except Exception:
+            return None
+
+    before = ram_held()
     _mm.unload_model_and_clones(patcher)
+    left = ram_held()
+    if left:
+        try:
+            patcher.partially_unload_ram(1e32)
+        except Exception as e:
+            logging.warning("[%s] could not release the text encoder's RAM copy: %s", tag, e)
+        left = ram_held()
     _mm.soft_empty_cache()
-    logging.info("[%s] text encoder evicted from VRAM", tag)
+    if before is None:
+        logging.info("[%s] text encoder unloaded (this core does not report its RAM)", tag)
+    else:
+        logging.info("[%s] text encoder unloaded from VRAM and RAM: %.0f MB of RAM "
+                     "released, %.0f MB still held", tag,
+                     (before - (left or 0)) / 1048576.0, (left or 0) / 1048576.0)
     return True
 
 

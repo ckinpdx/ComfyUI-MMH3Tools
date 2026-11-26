@@ -594,8 +594,8 @@ class MMH3ReferenceMultiPrompt(io.ComfyNode):
                     tooltip="Off leaves the audio half empty and the model generates it."),
                 io.Boolean.Input(
                     "unload_text_encoder", default=True,
-                    tooltip="Evict the text encoder from VRAM once every prompt is "
-                            "encoded. Unloads THIS clip's patcher and its clones only, "
+                    tooltip="Unload the text encoder, from VRAM and from RAM, once every "
+                            "prompt is encoded. Unloads THIS clip's patcher and its clones only, "
                             "not every model, so the VAEs stay resident.\n\n"
                             "H3's text encoder is large and this node is the last thing "
                             "that needs it. Left loaded, it occupies room the diffusion "

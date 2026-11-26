@@ -692,8 +692,8 @@ class MMH3Regenerate2KReference(io.ComfyNode):
                             "`prepend` resolves to whatever this is."),
                 io.Boolean.Input(
                     "unload_text_encoder", default=True, optional=True,
-                    tooltip="Evict the text encoder from VRAM once every window is "
-                            "encoded. Unloads THIS clip's patcher and its clones only, "
+                    tooltip="Unload the text encoder, from VRAM and from RAM, once every "
+                            "window is encoded. Unloads THIS clip's patcher and its clones only, "
                             "not every model, so the VAEs stay resident.\n\n"
                             "H3's text encoder is large and, in recondition mode, this "
                             "node is the last thing that needs it. Left loaded, it "
@@ -939,7 +939,7 @@ class MMH3Regenerate2KReference(io.ComfyNode):
                            "nothing -- the encoder only saw the base. Wire the same "
                            "references the 768p pass used.")
             if evicted:
-                report += "\n  * text encoder evicted from VRAM"
+                report += "\n  * text encoder unloaded from VRAM and RAM"
             if len(recon_texts) != n:
                 report += ("\n  ! %d prompt%s for %d window%s -- %s"
                            % (len(recon_texts), "" if len(recon_texts) == 1 else "s", n,

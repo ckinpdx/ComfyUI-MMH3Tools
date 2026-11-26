@@ -53,6 +53,14 @@ the entry, and migrate any local workflow in the same commit.
   all move together. A saved workflow with `overlap_frames` 0 gets slightly more
   chunks. Not rerun on real weights.
 
+- **`unload_text_encoder` now verifies a full unload and reports it.** The toggle on
+  MMH3 Reference (Multi-Prompt) and Regenerate 2K Reference checks the encoder's
+  host-RAM copy after unloading, releases anything still held, and logs how much RAM
+  was freed and how much is left. On a dynamic-VRAM core the unload already freed
+  both; this makes it explicit instead of assumed. The log line changes from "evicted
+  from VRAM" to "unloaded from VRAM and RAM: N MB of RAM released, M MB still held".
+  **Not run**: syntax-checked only.
+
 - **MiniMax H3 Load AV Latent** (`MMH3LoadAVLatent`, MMH3Tools/latent). Loads an H3 AV
   latent from `input/`. Core's Load Latent reads one tensor, `latent_tensor`, and
   cannot hold the video + audio pair; this reads files that store them as `video` and

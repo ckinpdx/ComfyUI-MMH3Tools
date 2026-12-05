@@ -40,6 +40,13 @@ frames, timing = live.render(audio)        # audio: live.samples_per_chunk float
 - `render()` returns `(frames, timing)`: uint8 RGB `[frames_per_chunk, size, size, 3]` and
   `audio_s` / `sample_s` / `decode_s` / `total_s` / `drift_sd` (how far the carry had drifted
   from the colour anchor before correction, in anchor standard deviations).
+- `carry_frames` (0.110.1): after a render with a carry, that window's own decode of its 5
+  carried frames, uint8 `[5, size, size, 3]`, which `render()` leaves out of its output
+  (`None` after the first window). They are the window's redraw of the previous window's
+  last 5 frames, so a caller that holds those 5 frames back can cross-fade them into
+  `carry_frames` and show the result in their place. That softens the seam at the cost of 5
+  frames of delay. Portravix does this: the jump at each seam fell from 1.51x to 1.28x the
+  ordinary frame-to-frame change (pi-H3 1.5, 512x512, one 21 s test, 2026-12-05).
 
 ### A different prompt per window (0.108.0)
 

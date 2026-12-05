@@ -191,5 +191,16 @@ by_kind = {kind: float(got["mask"][0, a]) for a, b, kind in lay.segments}
 check("both biases land on their rows", (by_kind["ref_img"], by_kind["video"], by_kind["audio"], by_kind["text"]),
       (2.0, -1.0, 0.0, 0.0))
 
+print("\n8. the carried frames, for a seam cross-fade (0.110.1)")
+live, vae, cfg = session()
+live.render(chunk)
+check("none after the first window (nothing carried)", live.carry_frames is None, True)
+f2, _ = live.render(chunk)
+check("then the window's first 5 decoded frames, as uint8", (live.carry_frames.shape, live.carry_frames.dtype),
+      ((5, 32, 32, 3), np.dtype("uint8")))
+check("...frames 0 to 4 of the window", [int(x) for x in live.carry_frames[:, 0, 0, 0]],
+      [int(round(i / 56 * 255)) for i in range(5)])
+check("render's output is unchanged: from frame 5 on", (f2.shape[0], int(f2[0, 0, 0, 0])), (51, int(round(5 / 56 * 255))))
+
 print("\n" + ("ALL PASS" if not fails else "FAILURES: %s" % fails))
 sys.exit(1 if fails else 0)

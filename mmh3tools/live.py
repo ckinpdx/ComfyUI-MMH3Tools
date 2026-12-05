@@ -171,6 +171,10 @@ class LiveH3:
         self.carry = None
         self.anchor = None
         self.index = 0
+        # After a render with a carry: that window's own decode of its carried frames, i.e. its redraw of the previous
+        # window's last CARRY_FRAMES frames (uint8 [CARRY_FRAMES, size, size, 3]); None otherwise. render() drops
+        # them from its output; a caller can cross-fade the previous window's tail into them to soften the seam.
+        self.carry_frames = None
 
     def _audio_latent(self):
         wave = torch.from_numpy(self._history.copy())[None, None].repeat(1, 2, 1)        # [1, 2, L] stereo
@@ -214,9 +218,9 @@ class LiveH3:
                 self.anchor = latent_anchor_stats(dv)
             tail, drift = match_carry_latent(tail, self.anchor, 1.0)
         self.carry = tail
-        px = decode_frames(self.vae, dv)
-        px = px[CARRY_FRAMES:] if had_carry else px[-self.frames_per_chunk:]
-        frames = px.clamp(0, 1).mul(255).round().byte().cpu().numpy()
+        px = decode_frames(self.vae, dv).clamp(0, 1).mul(255).round().byte().cpu().numpy()
+        self.carry_frames = px[:CARRY_FRAMES] if had_carry else None
+        frames = px[CARRY_FRAMES:] if had_carry else px[-self.frames_per_chunk:]
         t3 = time.perf_counter()
         self.index += 1
         return frames, {"chunk": self.index, "audio_s": t1 - t0, "sample_s": t2 - t1, "decode_s": t3 - t2,

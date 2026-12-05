@@ -9,6 +9,17 @@ Never insert or reorder existing inputs, or saved workflows silently rebind to t
 wrong widgets. A node that has not shipped may still be reordered freely — say so in
 the entry, and migrate any local workflow in the same commit.
 
+## 0.110.1 — Live: the carried frames for a seam cross-fade
+
+### Added
+
+- **`mmh3tools.live`:** `LiveH3.carry_frames`. After a render with a carry it holds that
+  window's own decode of its 5 carried frames (uint8 `[5, size, size, 3]`), which
+  `render()` leaves out of its output. They redraw the previous window's last 5 frames, so
+  a caller can hold those back and cross-fade them into `carry_frames` to soften the seam
+  (Portravix does: the seam jump fell from 1.51x to 1.28x the ordinary frame-to-frame
+  change). `render()` returns the same frames as before. No node changes.
+
 ## 0.110.0 — Spatial Tiles, Time Spacing, Guide Mask, AV latent files
 
 ### Added
